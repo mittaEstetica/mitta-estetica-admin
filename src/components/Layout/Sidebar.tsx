@@ -2,18 +2,12 @@ import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard,
   Users,
-  Warehouse,
   CalendarDays,
-  UserCheck,
-  DollarSign,
-  MessageCircle,
   UserCog,
   X,
   Sparkles,
   LogOut,
-  Megaphone,
   FileText,
-  PackageCheck,
   ArrowLeftRight,
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
@@ -24,14 +18,8 @@ const allLinks: { to: string; icon: typeof LayoutDashboard; label: string; permi
   { to: '/', icon: LayoutDashboard, label: 'Dashboard', permission: 'dashboard' },
   { to: '/pacientes', icon: Users, label: 'Pacientes', permission: 'pacientes' },
   { to: '/agendamentos', icon: CalendarDays, label: 'Agenda', permission: 'agendamentos' },
-  { to: '/colaboradoras', icon: UserCheck, label: 'Colaboradoras', permission: 'colaboradoras' },
-  { to: '/pacotes-finalizados', icon: PackageCheck, label: 'Pacotes Finalizados', permission: 'pacotes-finalizados' },
-  { to: '/comercial', icon: Megaphone, label: 'Comercial', permission: 'comercial' },
   { to: '/orcamentos', icon: FileText, label: 'Orçamentos', permission: 'orcamentos' },
-  { to: '/estoque', icon: Warehouse, label: 'Estoque', permission: 'estoque' },
-  { to: '/financeiro', icon: DollarSign, label: 'Financeiro', permission: 'financeiro' },
   { to: '/fluxo-caixa', icon: ArrowLeftRight, label: 'Entrada e Saída', permission: 'fluxo-caixa' },
-  { to: '/whatsapp', icon: MessageCircle, label: 'WhatsApp', permission: 'whatsapp' },
   { to: '/usuarios', icon: UserCog, label: 'Usuários', permission: 'usuarios' },
 ];
 

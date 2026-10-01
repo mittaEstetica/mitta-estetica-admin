@@ -36,7 +36,6 @@ const emptyForm = {
   status: 'scheduled' as Appointment['status'],
   stockUsed: [] as { stockItemId: string; quantity: number }[],
   commissionPercent: undefined as number | undefined,
-  sessionValue: 0,
   notes: '',
 }
 
@@ -82,7 +81,6 @@ export default function Appointments() {
   const [editing, setEditing] = useState<Appointment | null>(null)
   const [form, setForm] = useState(emptyForm)
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
-  const [serviceCategory, setServiceCategory] = useState<'facial' | 'corporal'>('facial')
   const [isServiceModalOpen, setIsServiceModalOpen] = useState(false)
   const [newServiceName, setNewServiceName] = useState('')
   const [newServiceCategory, setNewServiceCategory] = useState<'facial' | 'corporal'>('facial')
@@ -93,14 +91,23 @@ export default function Appointments() {
     setTimeout(() => setToastMsg(''), 4000)
   }
 
-  const filteredServices = useMemo(() => {
-    return services.filter(s => s.category === serviceCategory)
-  }, [services, serviceCategory])
-
-  const serviceOptions = useMemo(
-    () => filteredServices.map((s) => ({ value: s.name, label: s.name })),
-    [filteredServices],
-  )
+  const serviceOptions = useMemo(() => {
+    const list = [...services]
+    const hasAlmoco = list.some(
+      (s) => s.name.toLowerCase().includes('almoço') || s.name.toLowerCase().includes('almoco')
+    )
+    const opts = list
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((s) => ({
+        value: s.name,
+        label: s.name,
+        subtitle: s.category === 'facial' ? 'Facial' : s.category === 'corporal' ? 'Corporal' : undefined,
+      }))
+    if (!hasAlmoco) {
+      opts.unshift({ value: 'Almoço', label: 'Almoço', subtitle: 'Intervalo' })
+    }
+    return opts
+  }, [services])
 
   const firstDayOfWeek = new Date(currentMonth.year, currentMonth.month, 1).getDay()
   const daysInMonth = new Date(currentMonth.year, currentMonth.month + 1, 0).getDate()
@@ -159,12 +166,8 @@ export default function Appointments() {
       status: appt.status,
       stockUsed: appt.stockUsed,
       commissionPercent: appt.commissionPercent,
-      sessionValue: 0,
-      notes: appt.notes,
+      notes: appt.notes || '',
     })
-    // Try to find the service category
-    const svc = services.find(s => s.name === appt.service)
-    if (svc) setServiceCategory(svc.category)
     setModalOpen(true)
   }
 
@@ -289,6 +292,12 @@ export default function Appointments() {
                 {pkg.name} ({pkg.completedSessions}/{pkg.totalSessions})
               </p>
             )}
+            {appt.notes && appt.notes.trim() && (
+              <div className="mt-2 rounded-md bg-amber-50/70 p-2 border border-amber-200/60 text-xs text-gray-700 break-words">
+                <span className="font-semibold text-amber-900">Obs: </span>
+                <span className="text-gray-600 whitespace-pre-wrap">{appt.notes}</span>
+              </div>
+            )}
           </div>
           <div className="flex flex-col gap-0.5">
             {appt.status === 'scheduled' && (
@@ -351,11 +360,18 @@ export default function Appointments() {
             const isSelected = ds === selectedDate
             const isToday = ds === today
 
+            const lunchAppts = appointments.filter(
+              (a) =>
+                a.date === ds &&
+                a.status !== 'cancelled' &&
+                (a.service?.toLowerCase().includes('almoço') || a.service?.toLowerCase().includes('almoco'))
+            )
+
             return (
               <div
                 key={day}
                 onClick={() => setSelectedDate(ds)}
-                className={`min-h-[60px] border-b border-r border-gray-50 p-1.5 cursor-pointer transition-colors ${
+                className={`min-h-[64px] border-b border-r border-gray-50 p-1.5 cursor-pointer transition-colors ${
                   isSelected ? 'bg-brand-50' : 'hover:bg-gray-50'
                 }`}
               >
@@ -371,6 +387,17 @@ export default function Appointments() {
                     </span>
                   )}
                 </div>
+
+                {lunchAppts.map((lunch) => (
+                  <div
+                    key={lunch.id}
+                    className="mt-1 flex items-center gap-1 rounded bg-amber-100/90 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 truncate shadow-2xs"
+                    title={`Almoço: ${lunch.time}`}
+                  >
+                    <span>🍽️</span>
+                    <span className="truncate">{lunch.time}</span>
+                  </div>
+                ))}
               </div>
             )
           })}
@@ -461,28 +488,9 @@ export default function Appointments() {
             </div>
           )}
 
-          {!form.packageId && (
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Valor da Sessão (R$) *</label>
-              <input
-                required
-                type="number"
-                min="0"
-                step="0.01"
-                value={form.sessionValue || ''}
-                onChange={(e) => setForm((f) => ({ ...f, sessionValue: Number(e.target.value) }))}
-                placeholder="Ex: 150.00"
-                className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-brand-400 focus:outline-none focus:ring-1 focus:ring-brand-400"
-              />
-              <p className="mt-1 text-xs text-gray-400">
-                Como este é um atendimento avulso, um pacote de 1 sessão será gerado automaticamente.
-              </p>
-            </div>
-          )}
-
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Colaboradora Responsável *</label>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Colaboradora Responsável</label>
               <SearchableSelect
                 options={collaboratorOptions}
                 value={form.collaboratorId}
@@ -491,7 +499,7 @@ export default function Appointments() {
                   setForm((f) => ({ ...f, collaboratorId: v, commissionPercent: collab ? collab.commissionPercent : undefined }))
                 }}
                 placeholder="Buscar colaboradora..."
-                required
+                emptyLabel="Sem colaboradora"
               />
             </div>
             <div>
@@ -509,24 +517,13 @@ export default function Appointments() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">Sala *</label>
-              <div className="flex gap-2">
-                <button type="button" onClick={() => setForm(f => ({ ...f, room: 'sala1' }))} 
-                  className={`flex-1 py-2 rounded-lg text-xs font-bold border transition-all ${form.room === 'sala1' ? 'bg-brand-50 border-brand-gold text-brand-700' : 'bg-white border-gray-200 text-gray-500'}`}>Sala 1</button>
-                <button type="button" onClick={() => setForm(f => ({ ...f, room: 'sala2' }))} 
-                  className={`flex-1 py-2 rounded-lg text-xs font-bold border transition-all ${form.room === 'sala2' ? 'bg-brand-50 border-brand-gold text-brand-700' : 'bg-white border-gray-200 text-gray-500'}`}>Sala 2</button>
-              </div>
-            </div>
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">Tipo de Procedimento *</label>
-              <div className="flex gap-2">
-                <button type="button" onClick={() => setServiceCategory('facial')} 
-                  className={`flex-1 py-2 rounded-lg text-xs font-bold border transition-all ${serviceCategory === 'facial' ? 'bg-brand-50 border-brand-gold text-brand-700' : 'bg-white border-gray-200 text-gray-500'}`}>Facial</button>
-                <button type="button" onClick={() => setServiceCategory('corporal')} 
-                  className={`flex-1 py-2 rounded-lg text-xs font-bold border transition-all ${serviceCategory === 'corporal' ? 'bg-brand-50 border-brand-gold text-brand-700' : 'bg-white border-gray-200 text-gray-500'}`}>Corporal</button>
-              </div>
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700">Sala *</label>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setForm(f => ({ ...f, room: 'sala1' }))} 
+                className={`flex-1 py-2 rounded-lg text-xs font-bold border transition-all ${form.room === 'sala1' ? 'bg-brand-50 border-brand-gold text-brand-700' : 'bg-white border-gray-200 text-gray-500'}`}>Sala 1</button>
+              <button type="button" onClick={() => setForm(f => ({ ...f, room: 'sala2' }))} 
+                className={`flex-1 py-2 rounded-lg text-xs font-bold border transition-all ${form.room === 'sala2' ? 'bg-brand-50 border-brand-gold text-brand-700' : 'bg-white border-gray-200 text-gray-500'}`}>Sala 2</button>
             </div>
           </div>
 

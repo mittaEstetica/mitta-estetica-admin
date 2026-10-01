@@ -12,7 +12,9 @@ import {
   X,
   ArrowUpRight,
   ArrowDownRight,
-  DollarSign
+  DollarSign,
+  Building2,
+  Users,
 } from 'lucide-react'
 import { useData } from '../contexts/DataContext'
 import { formatCurrency } from '../utils/storage'
@@ -26,7 +28,15 @@ const MONTHS = [
 const emptyForm = { type: 'entrada' as 'entrada' | 'saida', amount: '', description: '', date: '', paid: false }
 
 export default function Transactions() {
-  const { transactions, addTransaction, updateTransaction, deleteTransaction } = useData()
+  const {
+    transactions,
+    addTransaction,
+    updateTransaction,
+    deleteTransaction,
+    collaborators,
+    commissions,
+    packages,
+  } = useData()
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth())
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear())
   const [entradaForm, setEntradaForm] = useState({ ...emptyForm, type: 'entrada' as const })
@@ -56,6 +66,38 @@ export default function Transactions() {
       saldo: te - ts,
     }
   }, [currentMonthTransactions])
+
+  const sessionStats = useMemo(() => {
+    let totalCollaborators = 0
+    let totalClinic = 0
+
+    for (const com of commissions) {
+      const collab = collaborators.find((c) => c.id === com.collaboratorId)
+      const isClinicCollab = collab?.name?.toLowerCase().trim() === 'clínica' || collab?.name?.toLowerCase().trim() === 'clinica'
+
+      if (isClinicCollab) {
+        totalClinic += com.collaboratorAmount + com.clinicAmount
+      } else {
+        totalCollaborators += com.collaboratorAmount
+        totalClinic += com.clinicAmount
+      }
+    }
+
+    const totalRevenue = totalCollaborators + totalClinic
+
+    const activePackagesWithCollab = packages.filter((p) => p.collaboratorId && p.status === 'active')
+    const pendingRevenue = activePackagesWithCollab.reduce((sum, p) => {
+      const remainingSessions = p.totalSessions - p.completedSessions
+      return sum + remainingSessions * p.sessionValue
+    }, 0)
+
+    return {
+      totalRevenue,
+      totalClinic,
+      totalCollaborators,
+      pendingRevenue,
+    }
+  }, [commissions, collaborators, packages])
 
   const handlePrevMonth = () => {
     if (selectedMonth === 0) {
@@ -148,6 +190,46 @@ export default function Transactions() {
           <button onClick={handleNextMonth} className="rounded-xl p-2 hover:bg-gray-100 transition-colors">
             <ChevronRight className="h-5 w-5 text-gray-600" />
           </button>
+        </div>
+      </div>
+
+      {/* Session Revenue Summary */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="flex items-center gap-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+            <DollarSign className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="text-sm text-gray-500">Receita Total (sessões)</p>
+            <p className="text-xl font-bold text-gray-900">{formatCurrency(sessionStats.totalRevenue)}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-purple-50 text-purple-600">
+            <Building2 className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="text-sm text-gray-500">Clínica</p>
+            <p className="text-xl font-bold text-purple-600">{formatCurrency(sessionStats.totalClinic)}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-green-50 text-green-600">
+            <Users className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="text-sm text-gray-500">Colaboradoras</p>
+            <p className="text-xl font-bold text-green-600">{formatCurrency(sessionStats.totalCollaborators)}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+            <TrendingUp className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="text-sm text-gray-500">Receita Pendente</p>
+            <p className="text-xl font-bold text-amber-600">{formatCurrency(sessionStats.pendingRevenue)}</p>
+          </div>
         </div>
       </div>
 
