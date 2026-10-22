@@ -25,12 +25,14 @@ import type { Appointment } from '../types'
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 const MONTH_NAMES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
 
+const CLOSING_DATE = '2026-11-14'
+
 const emptyForm = {
   patientId: '',
   packageId: '',
   collaboratorId: '',
   service: '',
-  date: toISODate(),
+  date: toISODate() > CLOSING_DATE ? CLOSING_DATE : toISODate(),
   time: '09:00',
   room: 'sala1',
   status: 'scheduled' as Appointment['status'],
@@ -74,9 +76,14 @@ export default function Appointments() {
   const today = toISODate()
   const [currentMonth, setCurrentMonth] = useState(() => {
     const d = new Date()
-    return { year: d.getFullYear(), month: d.getMonth() }
+    const y = d.getFullYear()
+    const m = d.getMonth()
+    if (y > 2026 || (y === 2026 && m > 10)) {
+      return { year: 2026, month: 10 }
+    }
+    return { year: y, month: m }
   })
-  const [selectedDate, setSelectedDate] = useState(today)
+  const [selectedDate, setSelectedDate] = useState(() => (today > CLOSING_DATE ? CLOSING_DATE : today))
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Appointment | null>(null)
   const [form, setForm] = useState(emptyForm)
@@ -139,17 +146,26 @@ export default function Appointments() {
     return packages.filter((p) => p.patientId === form.patientId && p.status === 'active')
   }, [form.patientId, packages])
 
+  const isLastAllowedMonth = currentMonth.year > 2026 || (currentMonth.year === 2026 && currentMonth.month >= 10)
+
   const prevMonth = () =>
     setCurrentMonth((m) => m.month === 0 ? { year: m.year - 1, month: 11 } : { year: m.year, month: m.month - 1 })
-  const nextMonth = () =>
+  const nextMonth = () => {
+    if (isLastAllowedMonth) return
     setCurrentMonth((m) => m.month === 11 ? { year: m.year + 1, month: 0 } : { year: m.year, month: m.month + 1 })
+  }
 
   const dateStr = (day: number) =>
     `${currentMonth.year}-${String(currentMonth.month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 
   const openNew = (date?: string) => {
+    const targetDate = date || (selectedDate > CLOSING_DATE ? CLOSING_DATE : selectedDate)
+    if (targetDate > CLOSING_DATE) {
+      triggerToast('A clínica encerra os agendamentos após 14 de novembro de 2026.')
+      return
+    }
     setEditing(null)
-    setForm({ ...emptyForm, date: date || selectedDate })
+    setForm({ ...emptyForm, date: targetDate })
     setModalOpen(true)
   }
 
@@ -205,6 +221,11 @@ export default function Appointments() {
 
     if (hasOverlap) {
       triggerToast('Atenção: Já existe um agendamento nesta sala que coincide com este horário!')
+      return
+    }
+
+    if (form.date > CLOSING_DATE) {
+      triggerToast('Não é possível agendar após 14 de novembro de 2026. Os agendamentos estão encerrados.')
       return
     }
 
@@ -339,6 +360,18 @@ export default function Appointments() {
         </div>
       </div>
 
+      {/* Aviso de encerramento da agenda */}
+      <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/80 p-4 shadow-xs">
+        <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+        <div className="text-sm text-amber-900">
+          <p className="font-semibold">Encerramento da Agenda</p>
+          <p className="text-xs text-amber-800 mt-0.5">
+            A agenda da clínica funcionará somente até o dia <strong>14 de novembro de 2026</strong>. 
+            Após esta data, os agendamentos estão oficialmente encerrados.
+          </p>
+        </div>
+      </div>
+
       {/* Month Calendar */}
       <div className="rounded-xl border border-gray-100 bg-white shadow-sm overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
@@ -346,7 +379,18 @@ export default function Appointments() {
           <h2 className="text-lg font-semibold text-gray-900">
             {MONTH_NAMES[currentMonth.month]} {currentMonth.year}
           </h2>
-          <button onClick={nextMonth} className="rounded-lg p-2 hover:bg-gray-50"><ChevronRight className="h-5 w-5 text-gray-600" /></button>
+          <button
+            onClick={nextMonth}
+            disabled={isLastAllowedMonth}
+            className={`rounded-lg p-2 transition-colors ${
+              isLastAllowedMonth
+                ? 'opacity-30 cursor-not-allowed text-gray-300'
+                : 'hover:bg-gray-50 text-gray-600'
+            }`}
+            title={isLastAllowedMonth ? 'Agenda encerrada após novembro de 2026' : 'Próximo mês'}
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
         </div>
 
         <div className="grid grid-cols-7">
@@ -359,6 +403,7 @@ export default function Appointments() {
             const count = appointmentsByDate[ds] || 0
             const isSelected = ds === selectedDate
             const isToday = ds === today
+            const isAfterClosing = ds > CLOSING_DATE
 
             const lunchAppts = appointments.filter(
               (a) =>
@@ -372,20 +417,32 @@ export default function Appointments() {
                 key={day}
                 onClick={() => setSelectedDate(ds)}
                 className={`min-h-[64px] border-b border-r border-gray-50 p-1.5 cursor-pointer transition-colors ${
-                  isSelected ? 'bg-brand-50' : 'hover:bg-gray-50'
+                  isAfterClosing
+                    ? isSelected ? 'bg-amber-50/70 border-amber-200' : 'bg-gray-50/60 opacity-70 hover:bg-gray-100/60'
+                    : isSelected ? 'bg-brand-50' : 'hover:bg-gray-50'
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <span className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium ${
-                    isToday ? 'bg-brand-gold text-white' : isSelected ? 'text-brand-700 font-bold' : 'text-gray-700'
+                    isToday
+                      ? 'bg-brand-gold text-white'
+                      : isSelected
+                      ? 'text-brand-700 font-bold'
+                      : isAfterClosing
+                      ? 'text-gray-400'
+                      : 'text-gray-700'
                   }`}>
                     {day}
                   </span>
-                  {count > 0 && (
+                  {count > 0 ? (
                     <span className="rounded-full bg-brand-100 px-1.5 py-0.5 text-[10px] font-bold text-brand-700">
                       {count}
                     </span>
-                  )}
+                  ) : isAfterClosing ? (
+                    <span className="rounded bg-red-50 px-1 py-0.5 text-[9px] font-semibold text-red-500 border border-red-100">
+                      Encerrado
+                    </span>
+                  ) : null}
                 </div>
 
                 {lunchAppts.map((lunch) => (
@@ -408,21 +465,48 @@ export default function Appointments() {
       <div className="rounded-xl border border-gray-100 bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
           <div>
-            <h2 className="font-semibold text-gray-900 capitalize">{selectedDayOfWeek}</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="font-semibold text-gray-900 capitalize">{selectedDayOfWeek}</h2>
+              {selectedDate > CLOSING_DATE && (
+                <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700 border border-red-200">
+                  Agendamentos Encerrados
+                </span>
+              )}
+            </div>
             <p className="text-xs text-gray-500">{dayAppointments.length} agendamento{dayAppointments.length !== 1 ? 's' : ''}</p>
           </div>
-          <button
-            onClick={() => openNew(selectedDate)}
-            className="inline-flex items-center gap-1 rounded-lg bg-brand-gold px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 transition-colors"
-          >
-            <Plus className="h-3.5 w-3.5" /> Agendar
-          </button>
+          {selectedDate <= CLOSING_DATE ? (
+            <button
+              onClick={() => openNew(selectedDate)}
+              className="inline-flex items-center gap-1 rounded-lg bg-brand-gold px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 transition-colors"
+            >
+              <Plus className="h-3.5 w-3.5" /> Agendar
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-400 border border-gray-200">
+              Agenda Encerrada
+            </span>
+          )}
         </div>
 
         {dayAppointments.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16">
-            <CalendarDays className="h-12 w-12 text-gray-200" />
-            <p className="mt-4 text-sm text-gray-400">Nenhum agendamento neste dia</p>
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            {selectedDate > CLOSING_DATE ? (
+              <>
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-600 mb-2">
+                  <CalendarDays className="h-6 w-6" />
+                </div>
+                <p className="text-sm font-semibold text-gray-800">Agendamentos encerrados para esta data</p>
+                <p className="text-xs text-gray-400 mt-1 max-w-sm">
+                  A clínica encerra os agendamentos e atendimentos a partir de 15 de novembro de 2026.
+                </p>
+              </>
+            ) : (
+              <>
+                <CalendarDays className="h-12 w-12 text-gray-200" />
+                <p className="mt-4 text-sm text-gray-400">Nenhum agendamento neste dia</p>
+              </>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-gray-100">
@@ -540,9 +624,26 @@ export default function Appointments() {
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Data *</label>
-              <input required type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-                className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-brand-400 focus:outline-none focus:ring-1 focus:ring-brand-400" />
+              <div className="mb-1 flex items-center justify-between">
+                <label className="text-sm font-medium text-gray-700">Data *</label>
+                <span className="text-[10px] text-amber-700 font-medium">(até 14/11/2026)</span>
+              </div>
+              <input
+                required
+                type="date"
+                max={CLOSING_DATE}
+                value={form.date}
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (val > CLOSING_DATE) {
+                    triggerToast('A clínica encerra os agendamentos após 14 de novembro de 2026.')
+                    setForm((f) => ({ ...f, date: CLOSING_DATE }))
+                    return
+                  }
+                  setForm((f) => ({ ...f, date: val }))
+                }}
+                className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-brand-400 focus:outline-none focus:ring-1 focus:ring-brand-400"
+              />
             </div>
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">Início *</label>
