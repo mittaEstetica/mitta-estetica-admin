@@ -192,18 +192,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const addAppointment = useCallback(async (a: Omit<Appointment, 'id' | 'createdAt'>) => {
-    if (a.date > '2026-11-14') {
-      throw new Error('Agendamentos encerrados após 14 de novembro de 2026.')
-    }
     const appt = await api.appointments.create(a)
     setAllAppointments((prev) => [...prev, appt])
     return appt
   }, [])
 
   const updateAppointment = useCallback(async (a: Appointment) => {
-    if (a.date > '2026-11-14') {
-      throw new Error('Agendamentos encerrados após 14 de novembro de 2026.')
-    }
     const updated = await api.appointments.update(a.id, a)
     setAllAppointments((prev) => prev.map((x) => (x.id === updated.id ? updated : x)))
   }, [])
