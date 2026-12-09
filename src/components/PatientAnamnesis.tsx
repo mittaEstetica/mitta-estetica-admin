@@ -223,11 +223,6 @@ export default function PatientAnamnesisSection({ patientId, patientPhone, anamn
     try {
       const result = await api.patientAnamnesis.createLink({ patientId, formType: type })
       if (!/^[a-f0-9]{64}$/.test(result.token)) throw new Error('A API retornou um token malformado.')
-      const currentLinks = await api.patientAnamnesis.listLinks(patientId)
-      setLinks(currentLinks)
-      const savedLink = currentLinks.find((link) => link.id === result.id)
-      if (!savedLink) throw new Error('A API respondeu, mas o convite não aparece salvo no prontuário. Atualize e tente novamente.')
-      if (savedLink.status !== 'pending') throw new Error(`O convite foi salvo, mas está com status ${savedLink.status}. Gere um novo link.`)
       try {
         await api.publicAnamnesis.get(result.token)
       } catch {
@@ -235,6 +230,9 @@ export default function PatientAnamnesisSection({ patientId, patientPhone, anamn
       }
       const url = `${window.location.origin}/anamnese/${result.token}`
       setGeneratedLink(url)
+      const currentLinks = await api.patientAnamnesis.listLinks(patientId).catch(() => null)
+      if (currentLinks) setLinks(currentLinks)
+      else setLinkError('Link criado. O histórico não atualizou; recarregue a página para ver o status.')
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : ''
       if (message.includes('404')) {

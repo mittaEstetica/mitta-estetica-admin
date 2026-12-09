@@ -78,16 +78,13 @@ export default function Anamneses() {
         formType,
       })
       if (!/^[a-f0-9]{64}$/.test(result.token)) throw new Error('A API retornou um token malformado.')
-      const currentLinks = await loadLinks()
-      const savedLink = currentLinks.find((link) => link.id === result.id)
-      if (!savedLink) throw new Error('A API respondeu, mas o convite não aparece salvo na lista. Atualize a tela e tente novamente.')
-      if (savedLink.status !== 'pending') throw new Error(`O convite foi salvo, mas está com status ${savedLink.status}. Gere um novo link.`)
       try {
         await api.publicAnamnesis.get(result.token)
       } catch {
         throw new Error('O convite foi salvo como pendente, mas o backend não reconheceu o token público. Gere outro link e use o mais recente da lista.')
       }
       setGeneratedLink(`${window.location.origin}/anamnese/${result.token}`)
+      await loadLinks().catch(() => setError('Link criado. A lista não atualizou; recarregue a página para ver o status.'))
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : ''
       setError(message.includes('404')
