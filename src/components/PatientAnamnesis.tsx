@@ -222,6 +222,8 @@ export default function PatientAnamnesisSection({ patientId, patientPhone, anamn
     setLinkError('')
     try {
       const result = await api.patientAnamnesis.createLink({ patientId, formType: type })
+      if (!/^[a-f0-9]{64}$/.test(result.token)) throw new Error('A API retornou um token malformado.')
+      await api.publicAnamnesis.get(result.token)
       const url = `${window.location.origin}/anamnese/${result.token}`
       setGeneratedLink(url)
       setLinks(await api.patientAnamnesis.listLinks(patientId))

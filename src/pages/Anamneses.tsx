@@ -76,6 +76,8 @@ export default function Anamneses() {
         patientName: patientId ? undefined : patientName,
         formType,
       })
+      if (!/^[a-f0-9]{64}$/.test(result.token)) throw new Error('A API retornou um token malformado.')
+      await api.publicAnamnesis.get(result.token)
       setGeneratedLink(`${window.location.origin}/anamnese/${result.token}`)
       await loadLinks()
     } catch (cause) {
