@@ -25,8 +25,10 @@ import { FACIAL_SERVICES, CORPORAL_SERVICES, SERVICE_LIST, type ServiceCategory 
 import Modal from '../components/ui/Modal'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import SearchableSelect from '../components/ui/SearchableSelect'
+import PatientAnamnesisSection from '../components/PatientAnamnesis'
 import { api } from '../services/api'
 import type { Package, PatientPhoto } from '../types'
+import { readPatientNotes, writePatientNotes } from '../utils/anamnesis'
 
 const emptyPkgForm = {
   collaboratorId: '',
@@ -52,9 +54,11 @@ export default function PatientDetail() {
     addPackage,
     updatePackage,
     deletePackage,
+    updatePatient,
   } = useData()
 
   const patient = patients.find((p) => p.id === id)
+  const patientNoteData = patient ? readPatientNotes(patient.notes) : null
   const patientPackages = useMemo(() => packages.filter((p) => p.patientId === id), [packages, id])
   const patientAppts = useMemo(
     () =>
@@ -184,6 +188,11 @@ export default function PatientDetail() {
     }
   }
 
+  const saveAnamnesis = async (anamnesis: ReturnType<typeof readPatientNotes>['anamnesis']) => {
+    if (!patient) return
+    await updatePatient({ ...patient, notes: writePatientNotes(patient.notes, anamnesis) })
+  }
+
   const toggleService = (service: string) => {
     setPkgForm((f) => ({
       ...f,
@@ -267,8 +276,8 @@ export default function PatientDetail() {
                 <MapPin className="h-4 w-4" /> {patient.address}
               </p>
             )}
-            {patient.notes && (
-              <p className="mt-3 text-sm text-gray-600 bg-gray-50 rounded-lg p-3">{patient.notes}</p>
+            {patientNoteData?.notes && (
+              <p className="mt-3 text-sm text-gray-600 bg-gray-50 rounded-lg p-3">{patientNoteData.notes}</p>
             )}
           </div>
           <div className="flex gap-4">
@@ -289,6 +298,8 @@ export default function PatientDetail() {
           </div>
         </div>
       </div>
+
+      <PatientAnamnesisSection patientId={patient.id} patientPhone={patient.phone} anamnesis={patientNoteData?.anamnesis ?? { forms: {} }} onSave={saveAnamnesis} />
 
       {/* Fotos do Paciente */}
       <div className="rounded-xl border border-gray-100 bg-white shadow-sm">

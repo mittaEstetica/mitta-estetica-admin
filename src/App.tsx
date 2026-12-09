@@ -18,6 +18,8 @@ import Quotes from './pages/Quotes'
 import CompletedPackages from './pages/CompletedPackages'
 import Transactions from './pages/Transactions'
 import AccountsPayable from './pages/AccountsPayable'
+import PublicAnamnesis from './pages/PublicAnamnesis'
+import Anamneses from './pages/Anamneses'
 import type { Permission } from './types'
 
 function ProtectedRoute({ permission, children }: { permission: Permission; children: React.ReactNode }) {
@@ -72,6 +74,7 @@ function AppRoutes() {
         <Route element={<Layout />}>
           <Route path="/" element={<IndexRoute />} />
           <Route path="/pacientes" element={<ProtectedRoute permission="pacientes"><Patients /></ProtectedRoute>} />
+          <Route path="/anamneses" element={<ProtectedRoute permission="pacientes"><Anamneses /></ProtectedRoute>} />
           <Route path="/pacientes/:id" element={<ProtectedRoute permission="pacientes"><PatientDetail /></ProtectedRoute>} />
           <Route path="/agendamentos" element={<ProtectedRoute permission="agendamentos"><Appointments /></ProtectedRoute>} />
           <Route path="/colaboradoras" element={<ProtectedRoute permission="colaboradoras"><Collaborators /></ProtectedRoute>} />
@@ -93,6 +96,9 @@ function AppRoutes() {
 
 function AuthenticatedApp() {
   const { user, loading: authLoading } = useAuth()
+
+  const publicAnamnesisMatch = window.location.pathname.match(/^\/anamnese\/([a-f0-9]{64})\/?$/)
+  if (publicAnamnesisMatch) return <PublicAnamnesis token={publicAnamnesisMatch[1]} />
 
   if (authLoading) {
     return (

@@ -6,6 +6,7 @@ import { formatDate, formatCurrency } from '../utils/storage'
 import Modal from '../components/ui/Modal'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import type { Patient } from '../types'
+import { readPatientNotes, writePatientNotes } from '../utils/anamnesis'
 
 const emptyForm = {
   name: '',
@@ -50,7 +51,7 @@ export default function Patients() {
       birthDate: p.birthDate,
       address: p.address,
       photo: p.photo,
-      notes: p.notes,
+      notes: readPatientNotes(p.notes).notes,
     })
     setModalOpen(true)
   }
@@ -66,7 +67,7 @@ export default function Patients() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (editing) {
-      await updatePatient({ ...editing, ...form })
+      await updatePatient({ ...editing, ...form, notes: writePatientNotes(form.notes, readPatientNotes(editing.notes).anamnesis) })
     } else {
       await addPatient(form)
     }

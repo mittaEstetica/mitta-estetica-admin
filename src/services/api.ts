@@ -72,6 +72,33 @@ export const api = {
       request<{ success: boolean }>(`/patient-photos/${id}`, { method: 'DELETE' }),
   },
 
+  patientAnamnesis: {
+    listLinks: (patientId: string) => request<{
+      id: string; patientId: string | null; patientName: string; formType: 'geral' | 'corporal' | 'criolipolise' | 'facial'; status: 'pending' | 'submitted' | 'revoked';
+      createdAt: string; expiresAt: string; submittedAt: string | null; signerName: string | null;
+      signatureImage: string | null; answers: Record<string, string> | null;
+    }[]>(`/patient-anamnesis/${patientId}/links`),
+    listAll: () => request<{
+      id: string; patientId: string | null; patientName: string; formType: 'geral' | 'corporal' | 'criolipolise' | 'facial'; status: 'pending' | 'submitted' | 'revoked';
+      createdAt: string; expiresAt: string; submittedAt: string | null; signerName: string | null;
+      signatureImage: string | null; answers: Record<string, string> | null;
+    }[]>('/patient-anamnesis'),
+    createLink: (data: { patientId?: string; patientName?: string; formType: 'geral' | 'corporal' | 'criolipolise' | 'facial' }) =>
+      request<{ id: string; token: string; expiresAt: string }>('/patient-anamnesis/links', {
+        method: 'POST', body: JSON.stringify(data),
+      }),
+    revokeLink: (id: string) =>
+      request<{ success: boolean }>(`/patient-anamnesis/links/${id}/revoke`, { method: 'POST' }),
+  },
+
+  publicAnamnesis: {
+    get: (token: string) => request<{ patientName: string; formType: 'geral' | 'corporal' | 'criolipolise' | 'facial'; expiresAt: string }>(`/public/anamnesis/${token}`, { skipAuthRedirect: true }),
+    submit: (token: string, data: { answers: Record<string, string>; signerName: string; signatureImage: string; consentAccepted: boolean }) =>
+      request<{ success: boolean; submittedAt: string }>(`/public/anamnesis/${token}`, {
+        method: 'POST', body: JSON.stringify(data), skipAuthRedirect: true,
+      }),
+  },
+
   collaborators: {
     list: () => request<Collaborator[]>('/collaborators'),
     get: (id: string) => request<Collaborator>(`/collaborators/${id}`),

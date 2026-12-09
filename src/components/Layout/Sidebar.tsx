@@ -9,6 +9,7 @@ import {
   LogOut,
   FileText,
   ArrowLeftRight,
+  ClipboardList,
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import type { Permission } from '../../types'
@@ -17,6 +18,7 @@ import type { Permission } from '../../types'
 const allLinks: { to: string; icon: typeof LayoutDashboard; label: string; permission: Permission }[] = [
   { to: '/', icon: LayoutDashboard, label: 'Dashboard', permission: 'dashboard' },
   { to: '/pacientes', icon: Users, label: 'Pacientes', permission: 'pacientes' },
+  { to: '/anamneses', icon: ClipboardList, label: 'Anamnese', permission: 'pacientes' },
   { to: '/agendamentos', icon: CalendarDays, label: 'Agenda', permission: 'agendamentos' },
   { to: '/orcamentos', icon: FileText, label: 'Orçamentos', permission: 'orcamentos' },
   { to: '/fluxo-caixa', icon: ArrowLeftRight, label: 'Entrada e Saída', permission: 'fluxo-caixa' },
